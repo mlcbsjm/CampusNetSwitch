@@ -1,0 +1,15 @@
+# Build outputs
+build/
+bin/
+obj/
+*.exe
+*.pdb
+*.ico
+
+# Local scratch & IDE files
+.vs/
+.vscode/
+*.user
+*.suo
+prompt.txt
+codex_result.md
