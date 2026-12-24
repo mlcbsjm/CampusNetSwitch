@@ -338,6 +338,7 @@ namespace CampusNetSwitch
             {
                 RemoveOwned(false);
                 WindowsNetwork.FlushDns();
+                try { WindowsNetwork.RestoreSystemProxy(); } catch { }
                 throw new InvalidOperationException("已移除本软件的规则。封锁记录损坏，无法识别原网卡以恢复跃点。");
             }
 
@@ -351,6 +352,7 @@ namespace CampusNetSwitch
 
             RemoveOwned(false);
             WindowsNetwork.FlushDns();
+            WindowsNetwork.RestoreSystemProxy();
             if (adapter == null)
                 throw new InvalidOperationException("已清理封锁规则。系统中找不到原有线网卡，无法恢复其跃点。");
         }

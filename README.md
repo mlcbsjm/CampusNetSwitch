@@ -14,8 +14,8 @@
   保持有线网卡物理链路在线与二层 ARP 正常应答，在防火墙拦截规则中仅针对 **IPv4 系统 DHCP 续租（UDP 本地 68 ↔ 远端 67 端口）** 保留最小豁免通道，防止长时间切换期间有线 IP 租约过期导致网页认证被踢下线。
 - **单网卡全协议硬隔离（IPv4 + IPv6 双栈防漏）**
   直接通过 Windows 原生防火墙接口（`HNetCfg.FwPolicy2`）对选定的物理有线网卡下发入站/出站拦截规则，覆盖 TCP、非 DHCP 的全部 UDP（含 DNS 53、QUIC 443 等）、全部 IPv6 流量及常见底层隧道协议。即使无线热点中途信号闪断，流量也绝不会回退到有线网络。
-- **自动路由跃点切换与 DNS 缓存刷新**
-  封锁时自动将有线网卡的 IPv4 / IPv6 路由跃点数（Interface Metric）降级为 `9999`，引导操作系统与虚拟网卡类网络工具自动绑定无线网卡作为第一顺位出口，并调用系统 `DnsFlushResolverCache` 秒级清空旧 DNS 缓存；解封时自动无痕恢复网卡原有跃点配置。
+- **自动路由跃点切换、DNS 刷新与系统代理自动恢复**
+  封锁时自动将有线网卡的 IPv4 / IPv6 路由跃点数（Interface Metric）降级为 `9999`，引导操作系统与虚拟网卡类网络工具自动绑定无线网卡作为第一顺位出口，并调用系统 `DnsFlushResolverCache` 秒级清空旧 DNS 缓存；解封时自动无痕恢复网卡原有跃点配置，并通过 `wininet.dll` 静默**重新开启 Windows 系统代理中的“自动检测设置”并关闭可能残留的“手动使用代理服务器”**，彻底避免因代理客户端未还原设置而导致的断网问题。
 - **精准硬件级网卡识别**
   基于 `MSFT_NetAdapter` 硬件特征筛选物理有线以太网卡（即使当前未插网线或已禁用也可识别并提示状态），自动排除 `WLAN`、蓝牙以及 `TUN / TAP / Wintun / Meta / Hyper-V / VMware` 等虚拟网卡，绝不误伤无线网与虚拟隧道。
 - **零后台内存占用 & 异常自动回滚**
@@ -59,7 +59,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 | :--- | :--- |
 | `Program.cs` | WinForms 高分屏自适应卡片界面、实时连接状态轮询与单实例控制 |
 | `Firewall.cs` | Windows Defender 防火墙 COM 规则管理、一致性校验与故障自动回滚 |
-| `WindowsNetwork.cs` | `MSFT_NetAdapter` 物理有线网卡识别、IPv4/IPv6 跃点数读写与 DNS 缓存刷新 |
+| `WindowsNetwork.cs` | `MSFT_NetAdapter` 物理有线网卡识别、IPv4/IPv6 跃点数读写、DNS 缓存刷新与 `wininet.dll` 系统代理恢复 |
 | `GenerateIcon.cs` | 构建期自动绘制并生成 `16 / 32 / 48 / 256` 四尺寸高清 `.ico` 应用图标 |
 | `app.manifest` | Windows UAC 管理员权限请求与高 DPI 感知声明 |
 | `build.ps1` | 零依赖一键构建脚本 |

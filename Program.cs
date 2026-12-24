@@ -11,8 +11,9 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("校园网封锁开关")]
 [assembly: AssemblyDescription("Windows 11 有线网卡封锁开关")]
 [assembly: AssemblyProduct("校园网封锁开关")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyFileVersion("1.0.1.0")]
+[assembly: AssemblyInformationalVersion("1.0.1")]
 
 namespace CampusNetSwitch
 {

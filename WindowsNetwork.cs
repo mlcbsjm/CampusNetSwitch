@@ -68,6 +68,33 @@ namespace CampusNetSwitch
     internal static class WindowsNetwork
     {
         private const string CimScope = @"\\.\root\StandardCimv2";
+        private const uint InternetOptionRefresh = 37;
+        private const uint InternetOptionSettingsChanged = 39;
+        private const uint InternetOptionPerConnectionOption = 75;
+        private const uint InternetOptionProxySettingsChanged = 95;
+        private const uint InternetPerConnFlags = 1;
+        private const uint InternetPerConnFlagsUi = 10;
+        private const uint ProxyTypeDirect = 0x00000001;
+        private const uint ProxyTypeProxy = 0x00000002;
+        private const uint ProxyTypeAutoDetect = 0x00000008;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct InternetPerConnOption
+        {
+            public uint dwOption;
+            public IntPtr Value;
+        }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct InternetPerConnOptionList
+        {
+            public uint dwSize;
+            public IntPtr pszConnection;
+            public uint dwOptionCount;
+            public uint dwOptionError;
+            public IntPtr pOptions;
+        }
+
         private static readonly string SystemFolder = Environment.GetFolderPath(Environment.SpecialFolder.System);
         private static readonly string[] ExcludedNames = {
             "FastClient", "Meta", "Tunnel", "Wintun", "TAP", "TUN", "Clash", "Sing", "WireGuard",
@@ -78,6 +105,30 @@ namespace CampusNetSwitch
         [DllImport("dnsapi.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool DnsFlushResolverCache();
+
+        [DllImport("wininet.dll", EntryPoint = "InternetQueryOptionW", CharSet = CharSet.Unicode, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool InternetQueryOptionList(
+            IntPtr hInternet,
+            uint dwOption,
+            ref InternetPerConnOptionList lpBuffer,
+            ref uint lpdwBufferLength);
+
+        [DllImport("wininet.dll", EntryPoint = "InternetSetOptionW", CharSet = CharSet.Unicode, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool InternetSetOptionList(
+            IntPtr hInternet,
+            uint dwOption,
+            ref InternetPerConnOptionList lpBuffer,
+            uint dwBufferLength);
+
+        [DllImport("wininet.dll", EntryPoint = "InternetSetOptionW", CharSet = CharSet.Unicode, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool InternetSetOptionNotify(
+            IntPtr hInternet,
+            uint dwOption,
+            IntPtr lpBuffer,
+            uint dwBufferLength);
 
         internal static List<Adapter> ReadAdapters()
         {
@@ -219,6 +270,96 @@ namespace CampusNetSwitch
         {
             if (!DnsFlushResolverCache())
                 throw new InvalidOperationException("Windows 未能清空系统 DNS 缓存。");
+        }
+
+        internal static bool TryQueryProxyFlags(out uint flags)
+        {
+            return TryQueryProxyFlagsOption(InternetPerConnFlagsUi, out flags) ||
+                TryQueryProxyFlagsOption(InternetPerConnFlags, out flags);
+        }
+
+        private static bool TryQueryProxyFlagsOption(uint optionId, out uint flags)
+        {
+            flags = 0;
+            int optSize = Marshal.SizeOf(typeof(InternetPerConnOption));
+            int listSize = Marshal.SizeOf(typeof(InternetPerConnOptionList));
+            IntPtr pOpt = Marshal.AllocHGlobal(optSize);
+            try
+            {
+                InternetPerConnOption opt = new InternetPerConnOption {
+                    dwOption = optionId,
+                    Value = IntPtr.Zero
+                };
+                Marshal.StructureToPtr(opt, pOpt, false);
+
+                InternetPerConnOptionList list = new InternetPerConnOptionList {
+                    dwSize = (uint)listSize,
+                    pszConnection = IntPtr.Zero,
+                    dwOptionCount = 1,
+                    dwOptionError = 0,
+                    pOptions = pOpt
+                };
+
+                uint bufLen = (uint)listSize;
+                if (!InternetQueryOptionList(IntPtr.Zero, InternetOptionPerConnectionOption, ref list, ref bufLen))
+                    return false;
+
+                InternetPerConnOption result = (InternetPerConnOption)Marshal.PtrToStructure(
+                    pOpt, typeof(InternetPerConnOption));
+                flags = (uint)(result.Value.ToInt64() & 0xFFFFFFFFL);
+                return true;
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(pOpt);
+            }
+        }
+
+        /// <summary>
+        /// 恢复系统代理到校园网正常通行状态：
+        /// 自动打开“自动检测设置”(PROXY_TYPE_AUTO_DETECT)，并关闭可能残留的“手动使用代理服务器”(PROXY_TYPE_PROXY)。
+        /// </summary>
+        internal static void RestoreSystemProxy()
+        {
+            uint currentFlags;
+            if (!TryQueryProxyFlags(out currentFlags))
+                currentFlags = ProxyTypeDirect;
+
+            uint targetFlags = (currentFlags & ~ProxyTypeProxy) | ProxyTypeDirect | ProxyTypeAutoDetect;
+            int optSize = Marshal.SizeOf(typeof(InternetPerConnOption));
+            int listSize = Marshal.SizeOf(typeof(InternetPerConnOptionList));
+            IntPtr pOpt = Marshal.AllocHGlobal(optSize);
+            try
+            {
+                InternetPerConnOption opt = new InternetPerConnOption {
+                    dwOption = InternetPerConnFlags,
+                    Value = new IntPtr(unchecked((int)targetFlags))
+                };
+                Marshal.StructureToPtr(opt, pOpt, false);
+
+                InternetPerConnOptionList list = new InternetPerConnOptionList {
+                    dwSize = (uint)listSize,
+                    pszConnection = IntPtr.Zero,
+                    dwOptionCount = 1,
+                    dwOptionError = 0,
+                    pOptions = pOpt
+                };
+
+                if (!InternetSetOptionList(IntPtr.Zero, InternetOptionPerConnectionOption, ref list, (uint)listSize))
+                {
+                    int err = Marshal.GetLastWin32Error();
+                    throw new InvalidOperationException("恢复 Windows 系统代理设置失败（错误代码 " +
+                        err.ToString(CultureInfo.InvariantCulture) + "）。");
+                }
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(pOpt);
+            }
+
+            InternetSetOptionNotify(IntPtr.Zero, InternetOptionProxySettingsChanged, IntPtr.Zero, 0);
+            InternetSetOptionNotify(IntPtr.Zero, InternetOptionSettingsChanged, IntPtr.Zero, 0);
+            InternetSetOptionNotify(IntPtr.Zero, InternetOptionRefresh, IntPtr.Zero, 0);
         }
 
         private static void Run(string path, string arguments)
