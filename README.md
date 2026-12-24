@@ -1,6 +1,12 @@
 # 校园网封锁开关 (CampusNetSwitch)
 
-一款面向 **Windows 10 / 11** 的超轻量级双网卡分流与有线网络临时隔离开关（单文件约 **60 KB**，零第三方依赖）。
+[![AI Generated](https://img.shields.io/badge/AI%20Generated-100%25%20Vibe%20Coding-7C3AED?style=flat-square)](https://github.com/mlcbsjm/CampusNetSwitch)
+[![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=flat-square)](https://github.com/mlcbsjm/CampusNetSwitch/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-16A34A?style=flat-square)](LICENSE)
+
+> **透明声明（AI 生成说明）**：本项目的全部代码与文档均由个人需求驱动、通过 **AI 生成（AI-Generated / Vibe Coding）** 完成，并经过真机实网环境验证。源码完全公开且支持使用系统自带编译器一键构建，欢迎审阅代码或按需自行编译。
+
+一款面向 **Windows 10 / 11** 的超轻量级双网卡分流与有线网络临时隔离开关（单文件约 **62.5 KB**，零第三方依赖）。
 
 适用于电脑同时连接 **有线以太网（如校园网/企业网网页认证网络）** 与 **个人无线热点（Wi-Fi）** 的场景：在不拔出网线（避免物理接口磨损）、不在系统设置中禁用有线网卡（避免网页 Portal 认证掉线重输账号密码）的前提下，一键封锁有线网卡的外网通信并将系统流量无缝切换至无线网络；解除封锁后秒级恢复有线网络正常通行。
 
